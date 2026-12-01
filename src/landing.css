@@ -1,8 +1,8 @@
-@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/figtree';
 
 /* Landing page. Night-navy ink, one warm accent (gold, the bagel's crust) reserved
-   for actions, and a cool sensor blue for data. Archivo, in its wide cut, sets
-   the headline; everything else is the app's sans, with mono kept for real
+   for actions, and a cool sensor blue for data. Figtree sets the headline and
+   wordmark; everything else is the app's sans, with mono kept for real
    data (topics, timestamps, URLs). */
 .landing-shell {
   --ink: #0a0e1a;
@@ -18,7 +18,7 @@
   --gold-ink: #1d1404;
   --blue: #7aa2ff;
   --mint: #5ee0b8;
-  --display: 'Archivo Variable', var(--font-sans);
+  --display: 'Figtree Variable', var(--font-sans);
   position: relative;
   width: 100%;
   height: 100vh;
@@ -113,7 +113,7 @@
   mask-composite: exclude;
 }
 .brand-mark__core { inset: 11px; background: rgba(242, 181, 68, 0.1); }
-.brand-wordmark { color: var(--text); font-family: var(--display); font-size: 1.5rem; font-stretch: 125%; line-height: 1; font-weight: 750; letter-spacing: 0.06em; }
+.brand-wordmark { color: var(--text); font-family: var(--display); font-size: 1.5rem; line-height: 1; font-weight: 800; letter-spacing: 0.08em; }
 .brand-wordmark--compact { font-size: 1.02rem; }
 
 /* Layout */
@@ -130,11 +130,10 @@
 .landing-copy h1 {
   color: var(--text);
   font-family: var(--display);
-  font-size: clamp(2.5rem, 3.1vw, 2.8rem);
-  font-weight: 780;
-  font-stretch: 118%;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
+  font-size: clamp(3rem, 4vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .landing-lede {
@@ -421,7 +420,7 @@
   .landing-header__actions > button,
   .landing-header__actions > a:not(.landing-header__support) { display: none; }
   .landing-main { padding-top: 36px; }
-  .landing-copy h1 { font-size: clamp(2.2rem, 9.6vw, 2.8rem); }
+  .landing-copy h1 { font-size: clamp(2.5rem, 11vw, 3.1rem); }
   .landing-lede { font-size: 0.96rem; }
   .ingest-panel__content { grid-template-columns: 40px minmax(0, 1fr); padding: 20px 18px 18px; }
   .ingest-panel__icon { width: 40px; height: 40px; }
@@ -437,7 +436,7 @@
 
 @media (max-height: 820px) and (min-width: 981px) {
   .landing-main { padding-top: 28px; padding-bottom: 24px; }
-  .landing-copy h1 { font-size: clamp(2.4rem, 3vw, 3.1rem); }
+  .landing-copy h1 { font-size: clamp(2.8rem, 3.7vw, 3.4rem); }
   .landing-lede { margin-top: 16px; font-size: 0.98rem; line-height: 1.55; }
   .launcher { margin-top: 24px; }
   .ingest-panel__content,
