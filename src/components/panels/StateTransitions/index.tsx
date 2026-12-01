@@ -205,7 +205,7 @@ export function StateTransitions({ panelId, topicName, type, bagId }: Props) {
 
     // Playhead last so it sits above every lane.
     if (playheadSec >= 0 && playheadSec <= durationSec) {
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.9)';
+      ctx.fillStyle = 'rgba(242, 181, 68, 0.9)';
       ctx.fillRect(xOf(playheadSec) - 0.5, 0, 1.5, drawH);
     }
   }, [lanes, width, drawH, plotW, durationSec, playheadSec, currentValues, theme, xOf]);

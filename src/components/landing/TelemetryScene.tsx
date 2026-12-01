@@ -7,8 +7,8 @@ const DUST_COUNT = 260;
 function createPointCloud(): THREE.Points {
   const positions = new Float32Array(POINT_COUNT * 3);
   const colors = new Float32Array(POINT_COUNT * 3);
-  const blue = new THREE.Color('#33b5ff');
-  const green = new THREE.Color('#54f6b0');
+  const blue = new THREE.Color('#6f93ff');
+  const green = new THREE.Color('#f2b544');
   const color = new THREE.Color();
 
   for (let i = 0; i < POINT_COUNT; i += 1) {
@@ -55,7 +55,7 @@ function createNavigationPath(): THREE.Line {
   const curve = new THREE.CatmullRomCurve3(anchors);
   const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(120));
   const material = new THREE.LineBasicMaterial({
-    color: '#54f6b0',
+    color: '#f2b544',
     transparent: true,
     opacity: 0.42,
     blending: THREE.AdditiveBlending,
@@ -69,7 +69,7 @@ function createDust(): THREE.Points {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const material = new THREE.PointsMaterial({
-    color: '#8fb8d8',
+    color: '#a9b4d0',
     size: 0.018,
     transparent: true,
     opacity: 0.25,
@@ -109,7 +109,7 @@ export function TelemetryScene() {
     world.add(pointCloud, navigationPath);
     scene.add(dust);
 
-    const grid = new THREE.GridHelper(24, 32, '#225374', '#132a3c');
+    const grid = new THREE.GridHelper(24, 32, '#26304d', '#161c30');
     const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
     for (const material of gridMaterials) {
       material.transparent = true;

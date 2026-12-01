@@ -63,7 +63,6 @@ export function LandingPage() {
     <div className="landing-shell">
       <TelemetryScene />
       <div className="landing-shell__wash" aria-hidden="true" />
-      <div className="landing-shell__noise" aria-hidden="true" />
 
       <div className="landing-page">
         <LandingHeader />
@@ -72,61 +71,49 @@ export function LandingPage() {
             className="landing-copy"
             initial={reduceMotion ? false : 'hidden'}
             animate="visible"
-            transition={{ staggerChildren: 0.08, delayChildren: 0.06 }}
+            transition={{ staggerChildren: 0.07, delayChildren: 0.05 }}
           >
-            <motion.div className="landing-eyebrow" variants={entrance} transition={{ duration: 0.5 }}>
-              <span className="status-dot status-dot--live" />
-              LOCAL DATA PLANE READY
-              <span className="landing-eyebrow__version">BROWSER NATIVE</span>
-            </motion.div>
-            <motion.h1 variants={entrance} transition={{ duration: 0.62, ease: [0.16, 1, 0.3, 1] }}>
-              See the whole robot.
-              <span>One timeline.</span>
+            <motion.h1 variants={entrance} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
+              See the whole robot.<br />One timeline.
             </motion.h1>
-            <motion.p className="landing-lede" variants={entrance} transition={{ duration: 0.55 }}>
-              Inspect ROS recordings at full signal, directly in your browser. Decode, synchronize,
-              and visualize high-volume sensor data without provisioning a backend.
+            <motion.p className="landing-lede" variants={entrance} transition={{ duration: 0.6 }}>
+              Open ROS 1 and ROS 2 recordings, point clouds and splat scenes right in your browser.
+              Cameras, LiDAR, transforms and plots stay in step as you scrub, and the data never
+              leaves this machine.
             </motion.p>
-            <motion.div className="landing-capabilities" variants={entrance} transition={{ duration: 0.5 }}>
-              <Capability icon="cpu" label="Worker-isolated parsing" />
-              <Capability icon="stream" label="HTTP range streaming" />
-              <Capability icon="shield" label="Data never uploaded" />
-            </motion.div>
-            <motion.div variants={entrance} transition={{ duration: 0.55 }}>
+
+            <motion.div className="launcher" variants={entrance} transition={{ duration: 0.6 }}>
               <FileIngestPanel isLoading={isLoading} progress={loadProgress} onFiles={handleFiles} inputRef={fileInputRef} />
-            </motion.div>
-            <motion.div variants={entrance} transition={{ duration: 0.5 }}>
               <SourceDock onUrl={handleUrl} onLive={handleLive} disabled={isLoading} />
-            </motion.div>
-            <motion.div variants={entrance} transition={{ duration: 0.5 }}>
-              <RecentFiles onFile={handleFile} onUrl={handleUrl} disabled={isLoading} />
             </motion.div>
 
             <AnimatePresence initial={false}>
               {error && <ErrorCard error={error} onDismiss={clearError} onChooseFile={() => fileInputRef.current?.click()} />}
             </AnimatePresence>
 
-            <motion.div className="landing-actions" variants={entrance} transition={{ duration: 0.5 }}>
+            <motion.div className="landing-actions" variants={entrance} transition={{ duration: 0.6 }}>
               <SampleBagButton onLoad={handleFile} disabled={isLoading} />
-              <span className="sample-action__hint">A 30 second robot run. Nothing to download.</span>
+              <span className="landing-actions__hint">A 30 second robot run, nothing to download</span>
+            </motion.div>
+            <motion.div variants={entrance} transition={{ duration: 0.6 }}>
+              <RecentFiles onFile={handleFile} onUrl={handleUrl} disabled={isLoading} />
             </motion.div>
           </motion.div>
 
           <div className="landing-visual">
-            <div className="landing-visual__label"><span>LIVE INTERFACE</span><span>60 FPS TARGET</span></div>
+            <div className="landing-visual__glow" aria-hidden="true" />
             <WorkspacePreview />
-            <div className="landing-metrics">
-              <Metric value="100%" label="client-side" />
-              <Metric value="0 B" label="uploaded" />
-              <Metric value="7" label="file formats" />
-            </div>
+            <ul className="landing-facts">
+              <li><FactIcon kind="cpu" />Parsed in web workers</li>
+              <li><FactIcon kind="stream" />Large files stream over HTTP</li>
+              <li><FactIcon kind="shield" />Nothing is uploaded</li>
+            </ul>
           </div>
         </main>
 
         <footer className="landing-footer">
-          <span>OPEN SOURCE ROS DATA EXPLORATION</span>
-          <span className="landing-footer__line" />
-          <span>MCAP / DB3 / BAG / PCD / PLY / LAZ / SPLAT</span>
+          <span>Free and open source under the MIT license.</span>
+          <a href="https://github.com/Hussain004/BAGEL" target="_blank" rel="noreferrer">github.com/Hussain004/BAGEL</a>
         </footer>
       </div>
       <NarrowViewportNotice />
@@ -137,15 +124,15 @@ export function LandingPage() {
 function LandingHeader() {
   const install = useInstallPrompt();
   return (
-    <motion.header className="landing-header" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}>
+    <motion.header className="landing-header" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}>
       <BrandLockup compact />
-      <div className="landing-header__context"><span>BAG EXPLORATION</span><i /><span>ROS DATA WORKSPACE</span></div>
       <nav className="landing-header__actions" aria-label="Utility navigation">
-        {install && <button type="button" onClick={() => void install()}>INSTALL APP</button>}
-        <button type="button" onClick={() => useUiStore.getState().setModal('shortcuts')}>SHORTCUTS</button>
-        <button type="button" onClick={() => useUiStore.getState().setModal('about')}>ABOUT</button>
-        <a className="landing-header__github" href="https://github.com/Hussain004/BAGEL" target="_blank" rel="noreferrer">
-          STAR ON GITHUB
+        {install && <button type="button" onClick={() => void install()}>Install app</button>}
+        <button type="button" onClick={() => useUiStore.getState().setModal('shortcuts')}>Shortcuts</button>
+        <button type="button" onClick={() => useUiStore.getState().setModal('about')}>About</button>
+        <a href="https://github.com/Hussain004/BAGEL" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
+          Star on GitHub
         </a>
         <a
           className="landing-header__support"
@@ -154,20 +141,20 @@ function LandingHeader() {
           rel="noreferrer"
           aria-label="Support BAGEL on donatr.ee"
         >
-          SUPPORT BAGEL
+          Support BAGEL
         </a>
       </nav>
     </motion.header>
   );
 }
 
-function Capability({ icon, label }: { icon: 'cpu' | 'stream' | 'shield'; label: string }) {
+function FactIcon({ kind }: { kind: 'cpu' | 'stream' | 'shield' }) {
   const paths = {
     cpu: <><rect x="5" y="5" width="10" height="10" rx="2" /><path d="M8 1v4m4-4v4m4 3h4m-4 4h4M8 15v4m4-4v4M1 8h4m-4 4h4" /></>,
     stream: <><path d="M3 12h14M13 8l4 4-4 4" /><path d="M3 6h8M3 18h8" /></>,
     shield: <path d="M10 2 3.5 4.7v4.8c0 4.1 2.7 7.1 6.5 8.5 3.8-1.4 6.5-4.4 6.5-8.5V4.7L10 2Zm-3 8 2 2 4-4" />,
   };
-  return <span className="landing-capability"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.35">{paths[icon]}</svg>{label}</span>;
+  return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">{paths[kind]}</svg>;
 }
 
 function SourceDock({ onUrl, onLive, disabled }: { onUrl: (url: string) => void; onLive: (url: string) => void; disabled: boolean }) {
@@ -187,16 +174,14 @@ function SourceDock({ onUrl, onLive, disabled }: { onUrl: (url: string) => void;
   return (
     <div className="source-dock">
       <div className="source-dock__modes" role="tablist" aria-label="Alternate data sources">
-        <button type="button" role="tab" aria-selected={mode === 'url'} onClick={() => { setMode('url'); setValue(''); }}>REMOTE URL</button>
-        <button type="button" role="tab" aria-selected={mode === 'live'} onClick={() => { setMode('live'); setValue(''); }}>LIVE ROBOT <small>ws://</small></button>
+        <button type="button" role="tab" aria-selected={mode === 'url'} onClick={() => { setMode('url'); setValue(''); }}>Remote URL</button>
+        <button type="button" role="tab" aria-selected={mode === 'live'} onClick={() => { setMode('live'); setValue(''); }}>Live robot</button>
       </div>
       <form onSubmit={submit}>
-        <span className="source-dock__protocol">{mode === 'url' ? 'HTTPS' : 'WSS'}</span>
         <input value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => setValue((current) => current.trim())} placeholder={mode === 'url' ? 'https://data.example/run.mcap' : 'ws://robot.local:8765'} spellCheck={false} autoComplete="off" disabled={disabled} aria-label={mode === 'url' ? 'Remote bag URL' : 'Live robot WebSocket URL'} />
-        <motion.button type="submit" disabled={disabled || !valid} whileHover={valid ? { x: 2 } : undefined} whileTap={valid ? { scale: 0.97 } : undefined}>
-          {mode === 'live' && isConnecting ? 'CONNECTING' : mode === 'url' ? 'OPEN' : 'CONNECT'}
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 8h9m-3-3 3 3-3 3" /></svg>
-        </motion.button>
+        <button type="submit" disabled={disabled || !valid}>
+          {mode === 'live' && isConnecting ? 'Connecting' : mode === 'url' ? 'Open' : 'Connect'}
+        </button>
       </form>
     </div>
   );
@@ -205,8 +190,7 @@ function SourceDock({ onUrl, onLive, disabled }: { onUrl: (url: string) => void;
 function ErrorCard({ error, onDismiss, onChooseFile }: { error: NonNullable<ReturnType<typeof useBagStore.getState>['error']>; onDismiss: () => void; onChooseFile: () => void }) {
   return (
     <motion.div className="landing-error" initial={{ opacity: 0, height: 0, y: -6 }} animate={{ opacity: 1, height: 'auto', y: 0 }} exit={{ opacity: 0, height: 0 }} role="alert">
-      <span className="landing-error__code">ERR</span>
-      <div><strong>{error.title}</strong><p>{error.detail}</p></div>
+            <div><strong>{error.title}</strong><p>{error.detail}</p></div>
       <div className="landing-error__actions">
         {error.action?.kind === 'choose-file' && (
           <button type="button" onClick={onChooseFile}>{error.action.label}</button>
@@ -222,7 +206,7 @@ function ErrorCard({ error, onDismiss, onChooseFile }: { error: NonNullable<Retu
           <button type="button" onClick={onDismiss}>{error.action.label}</button>
         )}
         <CopyErrorButton text={error.raw} />
-        <button type="button" onClick={onDismiss} aria-label="Dismiss error">CLOSE</button>
+        <button type="button" onClick={onDismiss} aria-label="Dismiss error">Dismiss</button>
       </div>
     </motion.div>
   );
@@ -248,21 +232,19 @@ function SampleBagButton({ onLoad, disabled }: { onLoad: (file: File) => void | 
   };
   return (
     <span className="sample-action">
-      <motion.button type="button" onClick={load} disabled={fetching || disabled} whileHover={{ x: 2 }} whileTap={{ scale: 0.97 }}>
-        {fetching ? 'LOADING SAMPLE' : 'EXPLORE SAMPLE DATA'}
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 8h9m-3-3 3 3-3 3" /></svg>
-      </motion.button>
+      <button type="button" onClick={load} disabled={fetching || disabled}>
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.7 2.9v10.2L13 8 4.7 2.9Z" /></svg>
+        {fetching ? 'Loading sample' : 'Explore sample data'}
+      </button>
       {sampleError && <small role="alert">Sample failed: {sampleError}</small>}
     </span>
   );
 }
 
-function Metric({ value, label }: { value: string; label: string }) { return <div><strong>{value}</strong><span>{label}</span></div>; }
-
 function NarrowViewportNotice() {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
-  return <div className="narrow-notice" role="note"><span>Small screen: BAGEL shows one panel at a time here. It is roomier on a tablet or desktop.</span><button type="button" onClick={() => setDismissed(true)}>DISMISS</button></div>;
+  return <div className="narrow-notice" role="note"><span>Small screen: BAGEL shows one panel at a time here. It is roomier on a tablet or desktop.</span><button type="button" onClick={() => setDismissed(true)}>Dismiss</button></div>;
 }
 
 function applyCuratedSampleLayout(): void {

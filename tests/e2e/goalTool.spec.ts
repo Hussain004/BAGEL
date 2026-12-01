@@ -58,7 +58,7 @@ async function fakeBridge(page: Page): Promise<Bridge> {
 
 async function open3dTopDown(page: Page) {
   await page.goto('/');
-  await page.getByRole('tab', { name: /LIVE ROBOT/ }).click();
+  await page.getByRole('tab', { name: /live robot/i }).click();
   await page.getByLabel('Live robot WebSocket URL').fill('ws://robot.test:8765');
   await page.getByRole('button', { name: 'CONNECT' }).click();
   const row = page.locator('.topic-row', { hasText: '/robot_pose' }).first();

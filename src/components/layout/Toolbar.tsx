@@ -586,10 +586,9 @@ function ClipIcon() {
 function BagelIconSmall() {
   return (
     <div className="relative w-7 h-7">
-      <div className="absolute inset-0 rounded-full bg-gradient-to-br from-accent-blue via-accent-cyan to-accent-violet opacity-80" />
-      <div className="absolute inset-[2px] rounded-full bg-bg-primary" />
-      <div className="absolute inset-[4px] rounded-full bg-gradient-to-br from-accent-blue/20 to-accent-violet/20" />
-      <div className="absolute inset-[7px] rounded-full bg-bg-primary" />
+      <div className="absolute inset-[2px] rounded-full border-[3px] border-accent-blue" />
+      <div className="absolute inset-[8px] rounded-full bg-accent-blue/15" />
+      <div className="absolute right-[1px] top-[1px] w-[5px] h-[5px] rounded-full bg-[#7aa2ff]" />
     </div>
   );
 }
