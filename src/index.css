@@ -3,6 +3,7 @@
    and works offline / air-gapped. */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/geist';
 
 @import "tailwindcss";
 
@@ -38,11 +39,15 @@
   --color-overlay-strong: rgba(255, 255, 255, 0.06);
   --color-overlay-grid: rgba(255, 255, 255, 0.02);
 
-  --color-accent-blue: #3b82f6;
+  /* The primary UI accent (actions, selection, focus). Gold since the 2026
+     rebrand; the name is kept so in-flight branches keep compiling. Data
+     series keep their own blue in the chart palettes. */
+  --color-accent-blue: #f2b544;
   --color-accent-cyan: #06b6d4;
   --color-accent-violet: #8b5cf6;
   --color-accent-emerald: #10b981;
-  --color-accent-amber: #f59e0b;
+  /* Warnings lean orange so they never read as the gold accent. */
+  --color-accent-amber: #fb923c;
   --color-accent-rose: #f43f5e;
 
   --color-text-primary: #f1f5f9;
@@ -50,7 +55,7 @@
   --color-text-tertiary: #64748b;
   --color-text-muted: #475569;
 
-  --font-sans: 'Space Grotesk Variable', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Geist Variable', 'Geist', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
 
   --radius-sm: 6px;
@@ -58,7 +63,7 @@
   --radius-lg: 16px;
   --radius-xl: 24px;
 
-  --shadow-glow-blue: 0 0 20px rgba(59, 130, 246, 0.15);
+  --shadow-glow-blue: 0 0 20px rgba(242, 181, 68, 0.15);
   --shadow-glow-cyan: 0 0 20px rgba(6, 182, 212, 0.15);
   --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
@@ -88,11 +93,11 @@
   --color-overlay-strong: rgba(15, 23, 42, 0.07);
   --color-overlay-grid: rgba(15, 23, 42, 0.04);
 
-  --color-accent-blue: #1d4ed8;
+  --color-accent-blue: #94600a;
   --color-accent-cyan: #0e7490;
   --color-accent-violet: #6d28d9;
   --color-accent-emerald: #047857;
-  --color-accent-amber: #b45309;
+  --color-accent-amber: #c2410c;
   --color-accent-rose: #be123c;
 
   --color-text-primary: #0f172a;
@@ -189,7 +194,7 @@ select option {
 
 .bg-gradient-radial {
   background:
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.12), transparent),
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(242, 181, 68, 0.08), transparent),
     radial-gradient(ellipse 60% 40% at 80% 50%, rgba(139, 92, 246, 0.06), transparent),
     radial-gradient(ellipse 60% 40% at 20% 80%, rgba(6, 182, 212, 0.06), transparent);
 }
@@ -249,10 +254,10 @@ select option {
 
 @keyframes pulse-border {
   0%, 100% {
-    border-color: rgba(59, 130, 246, 0.3);
+    border-color: rgba(242, 181, 68, 0.3);
   }
   50% {
-    border-color: rgba(59, 130, 246, 0.6);
+    border-color: rgba(242, 181, 68, 0.6);
   }
 }
 
@@ -348,7 +353,7 @@ select option {
    every RAF frame during playback/drag and needs an *unanimated* width so
    it doesn't lag behind the real position. */
 .progress-bar {
-  background: linear-gradient(90deg, var(--color-accent-blue), var(--color-accent-cyan), var(--color-accent-violet));
+  background: linear-gradient(90deg, var(--color-accent-blue), #ffe2a3, var(--color-accent-blue));
   background-size: 200% 100%;
   animation: gradient-shift 2s ease infinite;
   border-radius: 999px;
@@ -489,14 +494,14 @@ select option {
   font-size: 3.25rem;
   font-weight: 500;
   letter-spacing: -0.02em;
-  color: var(--color-accent-cyan);
-  text-shadow: 0 1px 2px rgba(6, 182, 212, 0.12);
+  color: var(--color-accent-blue);
+  text-shadow: 0 1px 2px rgba(242, 181, 68, 0.12);
   line-height: 1;
   user-select: none;
 }
 
 :root[data-theme='light'] .wordmark {
-  color: #0e7490;
+  color: var(--color-accent-blue);
   text-shadow: none;
 }
 
@@ -506,24 +511,28 @@ select option {
 .text-gradient {
   background: linear-gradient(
     to right,
-    var(--color-accent-cyan),
+    #ffd88a,
     var(--color-accent-blue) 70%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+:root[data-theme='light'] .text-gradient {
+  background: none;
+  -webkit-text-fill-color: var(--color-accent-blue);
+}
 
 /* ── Selection ── */
 ::selection {
-  background: rgba(59, 130, 246, 0.3);
+  background: rgba(242, 181, 68, 0.3);
   color: white;
 }
 
 :root[data-theme='light'] ::selection {
   /* White text on the light-blue selection bg disappears on a white page;
      swap to a dark foreground that has solid contrast against the tint. */
-  background: rgba(59, 130, 246, 0.25);
+  background: rgba(242, 181, 68, 0.35);
   color: #0f172a;
 }
 
@@ -537,7 +546,7 @@ select option {
 }
 
 *:focus-visible {
-  outline: 2px solid rgba(59, 130, 246, 0.7);
+  outline: 2px solid var(--color-accent-blue);
   outline-offset: 2px;
   border-radius: 4px;
 }

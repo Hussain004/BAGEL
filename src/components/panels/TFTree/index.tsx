@@ -159,7 +159,7 @@ export function TFTree({ panelId, topicName, type, bagId }: TFTreeProps) {
                 const isOnChain =
                   highlightedChain.has(edge.parent) && highlightedChain.has(edge.child);
                 const stroke = isOnChain
-                  ? '#3b82f6'
+                  ? '#f2b544'
                   : edge.isStatic
                     ? 'rgba(148, 163, 184, 0.55)'
                     : 'rgba(255,255,255,0.18)';
@@ -192,8 +192,8 @@ export function TFTree({ panelId, topicName, type, bagId }: TFTreeProps) {
                       cx={cx}
                       cy={cy}
                       r={NODE_RADIUS}
-                      fill={isSelected ? '#3b82f6' : '#111827'}
-                      stroke={isSelected ? '#bfdbfe' : isOnChain ? '#3b82f6' : 'rgba(255,255,255,0.18)'}
+                      fill={isSelected ? '#f2b544' : '#111827'}
+                      stroke={isSelected ? '#ffe2a3' : isOnChain ? '#f2b544' : 'rgba(255,255,255,0.18)'}
                       strokeWidth={isSelected ? 2 : 1.5}
                     />
                     {/* Frame label below the node. */}

@@ -466,7 +466,7 @@ function Swimlane({
       const playheadTs = messages[currentMsgIdx].timestamp;
       const x =
         labelW + ((Number(playheadTs - startNs) / rangeNs) * plotW);
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.85)'; // accent-blue
+      ctx.fillStyle = 'rgba(242, 181, 68, 0.85)'; // playhead, the gold accent
       ctx.fillRect(x - 0.5, 0, 1.5, drawH);
     }
   }, [size, drawH, tracks, messages, hiddenLevels, startNs, endNs, currentMsgIdx, theme]);

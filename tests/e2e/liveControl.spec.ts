@@ -55,7 +55,7 @@ async function fakeBridge(page: Page, info: object): Promise<Bridge> {
 
 async function connect(page: Page) {
   await page.goto('/');
-  await page.getByRole('tab', { name: /LIVE ROBOT/ }).click();
+  await page.getByRole('tab', { name: /live robot/i }).click();
   await page.getByLabel('Live robot WebSocket URL').fill('ws://robot.test:8765');
   await page.getByRole('button', { name: 'CONNECT' }).click();
   await page.getByRole('button', { name: 'Robot control' }).click();

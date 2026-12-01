@@ -121,7 +121,7 @@ export function FileIngestPanel({ isLoading, progress, onFiles, inputRef }: File
 
   return (
     <>
-    <motion.div
+    <div
       className={`ingest-panel${isDragOver ? ' ingest-panel--active' : ''}${isLoading ? ' ingest-panel--loading' : ''}`}
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
@@ -134,49 +134,46 @@ export function FileIngestPanel({ isLoading, progress, onFiles, inputRef }: File
       aria-label="Drop a ROS bag file here or click to browse"
       aria-busy={isLoading}
       data-testid="file-input-zone"
-      animate={{
-        scale: isDragOver && !reduceMotion ? 1.012 : 1,
-        borderColor: isDragOver ? 'rgba(84, 246, 176, 0.72)' : 'rgba(87, 160, 204, 0.28)',
-      }}
-      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
     >
       <input ref={inputRef} type="file" multiple accept={ACCEPT_ATTR} onChange={onChange} className="hidden" data-testid="file-input" />
-      <div className="ingest-panel__corners" aria-hidden="true"><i /><i /><i /><i /></div>
       <AnimatePresence mode="wait" initial={false}>
         {isLoading ? <LoadingSequence key="loading" progress={progress} /> : (
           <motion.div
             key="idle"
             className="ingest-panel__content"
-            initial={reduceMotion ? false : { opacity: 0, y: 7 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -7 }}
-            transition={{ duration: 0.24 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.22 }}
           >
-            <motion.div className="ingest-panel__icon" animate={isDragOver && !reduceMotion ? { y: [0, -6, 0] } : { y: 0 }} transition={{ duration: 0.9, repeat: isDragOver ? Infinity : 0 }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
-                <path d="M4 15.5v2.25A2.25 2.25 0 0 0 6.25 20h11.5A2.25 2.25 0 0 0 20 17.75V15.5" />
+            <motion.div className="ingest-panel__icon" animate={isDragOver && !reduceMotion ? { y: [0, -4, 0] } : { y: 0 }} transition={{ duration: 0.9, repeat: isDragOver ? Infinity : 0 }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+                <path d="M4 14.5v3.25A2.25 2.25 0 0 0 6.25 20h11.5A2.25 2.25 0 0 0 20 17.75V14.5" />
               </svg>
             </motion.div>
-            <div><strong>{isDragOver ? 'Release to decode' : 'Drop a recording to begin'}</strong><p>Local-first ingestion for multi-gigabyte robotics datasets</p></div>
-            <span className="ingest-panel__browse">BROWSE FILES</span>
-            <div className="ingest-panel__formats">
-              <span>.MCAP</span><span>.DB3</span><span>.BAG</span><span>.PCD</span><span>.PLY</span><span>.LAZ</span><span>.SPLAT</span><span>.SPZ</span>
-              <button
-                type="button"
-                className="ingest-panel__folder"
-                disabled={isLoading}
-                onClick={(event) => { event.stopPropagation(); folderInputRef.current?.click(); }}
-                onKeyDown={(event) => event.stopPropagation()}
-                title="Pick a recording's folder: split bags (name_0.mcap, name_1.mcap, ...) open as one recording"
-              >
-                OPEN A FOLDER
-              </button>
+            <div className="ingest-panel__copy">
+              <strong>{isDragOver ? 'Release to open' : 'Drop a recording here'}</strong>
+              <p>
+                Split bags open as one recording when you{' '}
+                <button
+                  type="button"
+                  className="ingest-panel__folder"
+                  disabled={isLoading}
+                  onClick={(event) => { event.stopPropagation(); folderInputRef.current?.click(); }}
+                  onKeyDown={(event) => event.stopPropagation()}
+                  title="Pick a recording's folder: split bags (name_0.mcap, name_1.mcap, ...) open as one recording"
+                >
+                  open a folder
+                </button>
+              </p>
             </div>
+            <span className="ingest-panel__browse">Choose files</span>
+            <p className="ingest-panel__formats">{ACCEPTED_EXTENSIONS.map((ext) => <span key={ext}>{ext}</span>)}</p>
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
       <input ref={folderInputRef} type="file" onChange={onChange} className="hidden" data-testid="folder-input" {...{ webkitdirectory: '' }} />
     </>
   );
@@ -187,12 +184,12 @@ function LoadingSequence({ progress }: { progress: number }) {
   return (
     <motion.div className="loading-sequence" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} role="status" aria-live="polite">
       <div className="loading-sequence__radar"><motion.span animate={{ rotate: 360 }} transition={{ duration: 1.8, repeat: Infinity, ease: 'linear' }} /><i /></div>
-      <div className="loading-sequence__copy"><div><strong>{stage}</strong><span>{Math.round(progress)}%</span></div><p>Parsing stays in this browser process</p></div>
+      <div className="loading-sequence__copy"><div><strong>{stage}</strong><span>{Math.round(progress)}%</span></div><p>Parsing stays in this browser tab</p></div>
       <div className="loading-sequence__track"><motion.span animate={{ width: `${Math.max(4, progress)}%` }} transition={{ duration: 0.35 }} /></div>
       <div className="loading-sequence__stages" aria-hidden="true">
-        <span className={progress >= 10 ? 'is-complete' : ''}>HEADER</span>
-        <span className={progress >= 30 ? 'is-complete' : ''}>SCHEMA</span>
-        <span className={progress >= 70 ? 'is-complete' : ''}>INDEX</span>
+        <span className={progress >= 10 ? 'is-complete' : ''}>Header</span>
+        <span className={progress >= 30 ? 'is-complete' : ''}>Schemas</span>
+        <span className={progress >= 70 ? 'is-complete' : ''}>Index</span>
       </div>
     </motion.div>
   );
