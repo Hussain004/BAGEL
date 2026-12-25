@@ -83,7 +83,8 @@ export function ExtraSeriesPicker({ takenAliases, defaultBagId, onAdd, onCancel 
     readMessageAtTime(entry.id, entry.source, entry.summary.format, topicInfo.name, entry.summary.startTime)
       .then((msg) => {
         if (cancelled) return;
-        const names = msg?.value ? Object.keys(flattenNumeric(msg.value)) : [];
+        // Names, not values: a field that is NaN in this one message is still plottable.
+        const names = msg?.value ? Object.keys(flattenNumeric(msg.value, '', {}, true)) : [];
         setSample({ key, names });
         setField(names[0] ?? '');
         setAliasEdit(null);

@@ -248,7 +248,8 @@ export async function readRawMessagesMulti(
       out.sort(byTimestamp);
       if (p.summary.startTime > out[limit - 1]!.timestamp) break;
     }
-    out.push(...(await readRawMessagesSingle(p.source, format, topicName, limit)));
+    // Not `push(...part)`: spreading past about 125,000 items overflows the call stack.
+    for (const m of await readRawMessagesSingle(p.source, format, topicName, limit)) out.push(m);
   }
   out.sort(byTimestamp);
   return limit === undefined ? out : out.slice(0, limit);
@@ -281,7 +282,7 @@ export async function readDeserializedMessagesMulti(
       onProgress ? (n) => onProgress(base + n) : undefined,
       onBatch,
     );
-    out.push(...got);
+    for (const m of got) out.push(m);
   }
   out.sort(byTimestamp);
   return limit === undefined ? out : out.slice(0, limit);

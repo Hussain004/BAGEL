@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBagStore, resolveBagEntry } from '../../../store/bagStore';
 import { useBagLocalPlayhead } from '../../../hooks/useBagLocalPlayhead';
 import { PanelShell } from '../PanelShell';
@@ -84,67 +84,41 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
     (s) => s.byId[panelId] ?? DEFAULT_TRAJECTORY_SETTINGS,
   );
   const updateSettings = useTrajectoryPanelStore((s) => s.update);
-  const view = settings.view;
   const showMapTiles = settings.showMapTiles;
   const setShowMapTiles = (v: boolean) => updateSettings(panelId, { showMapTiles: v });
+  // Only panning and zooming store a view. Until then the stored view is null and
+  // the fit below is used, so it keeps up with streamed-in points and resizes.
   const setView = useCallback(
-    (next: View | null | ((current: View | null) => View | null)) => {
-      if (typeof next === 'function') {
-        // Functional setter compat for the resize-observer effect below.
-        const current = useTrajectoryPanelStore.getState().byId[panelId]?.view ?? null;
-        const computed = next(current);
-        updateSettings(panelId, { view: computed });
-      } else {
-        updateSettings(panelId, { view: next });
-      }
-    },
+    (next: View | null) => updateSettings(panelId, { view: next }),
     [panelId, updateSettings],
   );
-  // Stash the auto-fit view so the reset button can snap back without re-deriving.
-  const autoFitRef = useRef<View | null>(null);
   const [hoverPoint, setHoverPoint] = useState<{ x: number; y: number } | null>(null);
   // Bumped whenever a newly-fetched tile arrives so the render effect re-runs
   // and paints it into the canvas. Counters compose cleanly with the existing
   // [points, view, playheadNs] dependency list without needing an imperative
   // mid-async repaint path.
   const [tileGeneration, setTileGeneration] = useState(0);
-  // Bumped by the resize observer after it re-allocates the (cleared)
-  // canvas backing store, so the render effect repaints even when setView
-  // resolves to an unchanged view.
-  const [sizeVersion, setSizeVersion] = useState(0);
+  // CSS size of the canvas. A new object on every resize, because resizing the
+  // backing store clears it and the render effect has to repaint.
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
-  // (Re)compute the auto-fit view whenever the data bounds change.
-  const recomputeFit = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !bounds) return null;
-    const cw = canvas.clientWidth;
-    const ch = canvas.clientHeight;
+  const fit = useMemo<View | null>(() => {
+    if (!size || !bounds) return null;
     const dx = Math.max(1e-6, bounds.maxX - bounds.minX);
     const dy = Math.max(1e-6, bounds.maxY - bounds.minY);
-    const usableW = Math.max(1, cw - 2 * MARGIN);
-    const usableH = Math.max(1, ch - 2 * MARGIN);
+    const usableW = Math.max(1, size.w - 2 * MARGIN);
+    const usableH = Math.max(1, size.h - 2 * MARGIN);
     const scale = Math.min(usableW / dx, usableH / dy);
     const cx = (bounds.minX + bounds.maxX) / 2;
     const cy = (bounds.minY + bounds.maxY) / 2;
-    const offsetX = cw / 2 - cx * scale;
     // Screen y is inverted vs world y (north should point up).
-    const offsetY = ch / 2 + cy * scale;
-    return { scale, offsetX, offsetY };
-  }, [bounds]);
+    return { scale, offsetX: size.w / 2 - cx * scale, offsetY: size.h / 2 + cy * scale };
+  }, [bounds, size]);
+  const view = settings.view ?? fit;
 
-  useEffect(() => {
-    const fit = recomputeFit();
-    if (!fit) return;
-    autoFitRef.current = fit;
-    // Only snap to the new fit if the user has not customised the view.
-    // A saved view in the store means we're rehydrating after a remount
-    // (dock, close+reopen, hash restore) - preserve what the user had.
-    setView((current) => (current == null ? fit : current));
-  }, [recomputeFit, setView]);
-
-  // Keep the canvas backing store in sync with its CSS size and re-fit on
-  // resize (only when the view is still on the auto-fit; manual zoom is left
-  // alone so the user doesn't lose their position when the panel reflows).
+  // Keep the canvas backing store in sync with its CSS size. The container only
+  // exists once there are points to draw.
+  const hasPoints = points.length > 0;
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -158,34 +132,11 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
       canvas.height = Math.max(1, Math.round(h * dpr));
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
-      // Setting canvas.width clears the bitmap. The render effect below is
-      // what repaints, but it only re-runs when one of its deps changes -
-      // setView often resolves to the identical view object, leaving the
-      // canvas blank after a resize. Bumping sizeVersion always schedules
-      // that repaint.
-      setSizeVersion((v) => v + 1);
-      const fit = recomputeFit();
-      if (fit) {
-        autoFitRef.current = fit;
-        setView((current) => {
-          if (!current) return fit;
-          // If the user hasn't panned/zoomed, keep snapping to the fit.
-          const prevFit = autoFitRef.current;
-          if (
-            prevFit &&
-            Math.abs(current.scale - prevFit.scale) < 1e-6 &&
-            Math.abs(current.offsetX - prevFit.offsetX) < 1e-3 &&
-            Math.abs(current.offsetY - prevFit.offsetY) < 1e-3
-          ) {
-            return fit;
-          }
-          return current;
-        });
-      }
+      setSize({ w, h });
     });
     ro.observe(container);
     return () => ro.disconnect();
-  }, [recomputeFit, setView]);
+  }, [hasPoints]);
 
   // Hover-to-locate: figure out the nearest point under the cursor in world
   // coords so we can surface its (x, y) in the footer.
@@ -203,24 +154,26 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
   );
   const handleMouseLeave = useCallback(() => setHoverPoint(null), []);
 
-  // Wheel zoom centered on the cursor.
-  const handleWheel = useCallback(
-    (e: React.WheelEvent<HTMLCanvasElement>) => {
-      if (!view) return;
+  // Wheel zoom centered on the cursor. A native non-passive listener, because
+  // React's onWheel is passive and may not call preventDefault().
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !view) return;
+    const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
       const factor = Math.exp(-e.deltaY * 0.0015);
-      const next: View = {
+      setView({
         scale: view.scale * factor,
         offsetX: sx - (sx - view.offsetX) * factor,
         offsetY: sy - (sy - view.offsetY) * factor,
-      };
-      setView(next);
-    },
-    [view, setView],
-  );
+      });
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [view, setView]);
 
   // Click + drag to pan.
   const panStartRef = useRef<{ sx: number; sy: number; view: View } | null>(null);
@@ -251,14 +204,6 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
     panStartRef.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
-
-  const resetView = () => {
-    const fit = recomputeFit();
-    if (fit) {
-      autoFitRef.current = fit;
-      setView(fit);
     }
   };
 
@@ -390,7 +335,7 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
     }
 
     drawScaleBar(ctx, cw, ch, view, themeColors);
-  }, [points, view, playheadNs, projected, showMapTiles, navSatRef, tileGeneration, sizeVersion, bagColor, bagCount, themeColors]);
+  }, [points, view, playheadNs, projected, showMapTiles, navSatRef, tileGeneration, size, bagColor, bagCount, themeColors]);
 
   const accent = getTopicColor(topicName, type);
   const startNs = bag?.startTime ?? 0n;
@@ -447,7 +392,6 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
               className="absolute inset-0 cursor-grab active:cursor-grabbing"
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}
-              onWheel={handleWheel}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -456,7 +400,7 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
             <div className="absolute top-2 right-2 flex flex-col items-end gap-1.5">
               <div className="flex gap-1">
                 <button
-                  onClick={resetView}
+                  onClick={() => setView(null)}
                   className="px-2 py-1 rounded-md text-xs mono bg-surface/80 border border-border hover:border-accent-blue/40 hover:text-accent-blue text-text-secondary transition-colors"
                   title="Reset view"
                 >
