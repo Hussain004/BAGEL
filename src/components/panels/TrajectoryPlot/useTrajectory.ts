@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from 'react';
-import { useTopicMessages } from '../../../hooks/useTopicMessages';
+import { useTopicMessages, type DecodedMessage } from '../../../hooks/useTopicMessages';
 import {
   computeBounds,
   extractTrajectory,
@@ -17,6 +17,8 @@ import {
 } from '../../../utils/trajectory';
 
 export interface UseTrajectoryResult {
+  /** The decoded messages behind `points`, for export. */
+  messages: DecodedMessage[] | null;
   points: TrajectoryPoint[];
   bounds: TrajectoryBounds | null;
   source: string;
@@ -34,7 +36,7 @@ export interface UseTrajectoryResult {
 
 /** Cap the load size, mirroring the plot panel cap, so a 100k-frame Odometry
  * topic doesn't lock the page. Trajectories rarely need that much resolution. */
-const TRAJECTORY_MESSAGE_LIMIT = 50_000;
+export const TRAJECTORY_MESSAGE_LIMIT = 50_000;
 
 /** One shared array, so an empty result does not look new on every render. */
 const NO_POINTS: TrajectoryPoint[] = [];
@@ -43,6 +45,8 @@ export function useTrajectory(
   topicName: string,
   type: string,
   bagId?: string,
+  /** GPS topics only: project around this fix instead of the topic's first. */
+  anchor?: { lat: number; lon: number } | null,
 ): UseTrajectoryResult {
   const { messages, loading, progress, error } = useTopicMessages(
     topicName,
@@ -53,8 +57,8 @@ export function useTrajectory(
 
   const extraction = useMemo(() => {
     if (!messages) return null;
-    return extractTrajectory(messages, type);
-  }, [messages, type]);
+    return extractTrajectory(messages, type, anchor);
+  }, [messages, type, anchor]);
 
   const bounds = useMemo(
     () => (extraction ? computeBounds(extraction.points) : null),
@@ -62,6 +66,7 @@ export function useTrajectory(
   );
 
   return {
+    messages,
     points: extraction?.points ?? NO_POINTS,
     bounds,
     source: extraction?.source ?? '',
