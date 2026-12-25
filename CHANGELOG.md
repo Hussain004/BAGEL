@@ -9,6 +9,10 @@ Per-version feature detail lives in [FEATURES.md](FEATURES.md). The
 
 ## [Unreleased]
 
+- Fixed: adding a Gaussian splat while the previous one was still being indexed
+  (several files at once, or a slow machine) threw an error inside the splat
+  library, after which picking an orbit point stopped working. The viewer now
+  waits for the indexing to finish before it adds the next one.
 - Fixed: a plot showed only the fields that had a finite value in the topic's
   first message, so a battery charge or setpoint that starts as NaN, or an
   array that starts empty, could never be plotted. A field now gets its series
