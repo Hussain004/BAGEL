@@ -82,3 +82,29 @@ test('a dropped splat file is added, and a non-splat file is refused', async ({ 
   await expect(page.getByRole('alert')).toContainText('notes.txt is not a splat file');
   await expect(page.getByText('700 splats')).toBeVisible();
 });
+
+test('adding a splat while the last one is still being indexed does not break the viewer', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Hold back the library's tree-building worker, as a slow machine would, so the
+  // second splat arrives in the middle of the first one's build.
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage')!;
+    Object.defineProperty(Worker.prototype, 'onmessage', {
+      ...native,
+      set(this: Worker, fn: (e: MessageEvent) => void) {
+        native.set!.call(this, (e: MessageEvent) => {
+          if (e.data?.subTrees) setTimeout(() => fn.call(this, e), 1500);
+          else fn.call(this, e);
+        });
+      },
+    });
+  });
+  await openRoom(page);
+  const scenes = page.getByTestId('splat-scenes');
+  await page.getByTestId('splat-add-input').setInputFiles({ name: 'kitchen.splat', mimeType: 'application/octet-stream', buffer: splat(300, 5) });
+  await expect(scenes).toContainText('2 scenes', { timeout: 60_000 });
+  // Both builds have to finish: the older one's leftovers break the newer one.
+  await page.waitForTimeout(3500);
+  expect(errors).toEqual([]);
+});

@@ -288,6 +288,22 @@ async function loadSplatScene(
   return viewer.splatMesh?.getSplatCount() ?? 0;
 }
 
+/**
+ * Wait until the library has finished indexing the last change.
+ *
+ * Every added scene starts a background tree build. Adding another during it
+ * makes the older build "finish" early and take over the newer one's half-made
+ * tree: the newer one then throws, and picking a pivot stops working. (Removing
+ * is safe: it starts over with a new mesh.) Gives up after 10 s so a lost worker
+ * cannot block adding for good.
+ */
+async function splatTreeIdle(viewer: GaussianSplats3D.DropInViewer): Promise<void> {
+  const deadline = performance.now() + 10_000;
+  while (viewer.splatMesh?.baseSplatTree && performance.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 export function SplatViewer({ panelId, topicName, type, bagId }: SplatViewerProps) {
   const entry = useBagStore((s) => resolveBagEntry(s, bagId));
   const source = entry?.source ?? null;
@@ -710,6 +726,8 @@ export function SplatViewer({ panelId, topicName, type, bagId }: SplatViewerProp
       extraUrlsRef.current.push(url);
       const before = viewer.splatMesh?.getSplatCount() ?? 0;
       try {
+        await splatTreeIdle(viewer);
+        if (viewerRef.current !== viewer) return;
         await viewer.addSplatScene(url, {
           format: sceneFormatFor(file.name),
           showLoadingUI: false,

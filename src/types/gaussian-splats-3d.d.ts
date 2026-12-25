@@ -50,6 +50,8 @@ declare module '@mkkellogg/gaussian-splats-3d' {
     getSplatCount(includeSinceLastBuild?: boolean): number;
     getSplatCenter(globalIndex: number, outCenter: THREE.Vector3, applySceneTransform?: boolean): void;
     getScene(sceneIndex: number): SplatSceneHandle;
+    /** The splat tree while it is being built in the background, else null. Internal, but the only sign of it. */
+    baseSplatTree: object | null;
     /** Rebuilds each scene's shader-visible transform from its position/quaternion/scale. */
     updateTransforms(): void;
   }
