@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBagStore, resolveBagEntry } from '../../../store/bagStore';
+import { alignmentOffsetFor, useBagStore, resolveBagEntry } from '../../../store/bagStore';
 import { useBagLocalPlayhead } from '../../../hooks/useBagLocalPlayhead';
 import { PanelShell } from '../PanelShell';
 import { PanelLoadingState, PanelErrorState, PanelEmptyState } from '../shared/PanelStates';
@@ -9,8 +9,13 @@ import { getTopicColor } from '../../../utils/color';
 import { useThemeStore } from '../../../store/themeStore';
 import { chartTheme, type ChartTheme } from '../../../utils/chartTheme';
 import { nsToSeconds } from '../../../utils/time';
-import { nearestPointIndex } from '../../../utils/trajectory';
-import { useTrajectory } from './useTrajectory';
+import { computeBounds, nearestPointIndex, trajectoryToTum } from '../../../utils/trajectory';
+import { compareTrajectories } from '../../../utils/trajectoryCompare';
+import { isTrajectoryCapableType } from '../../../utils/messages';
+import { downloadText } from '../../../utils/export';
+import { plotFilename } from '../../../utils/seriesStats';
+import { TRAJECTORY_MESSAGE_LIMIT, useTrajectory } from './useTrajectory';
+import { CompareBar, type CompareCandidate } from './CompareBar';
 import {
   DEFAULT_TRAJECTORY_SETTINGS,
   useTrajectoryPanelStore,
@@ -38,6 +43,8 @@ interface View {
 }
 
 const MARGIN = 30;
+/** The compared path, outside the blue to red run of the panel's own path. */
+const COMPARE_COLOR = '#a855f7';
 
 /**
  * TrajectoryPlot - Renders a topic's planar path on a canvas.
@@ -62,8 +69,9 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
   const themeColors = chartTheme(useThemeStore((s) => s.theme));
 
   const {
+    messages,
     points,
-    bounds,
+    bounds: ownBounds,
     source,
     projected,
     navSatRef,
@@ -85,6 +93,38 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
   );
   const updateSettings = useTrajectoryPanelStore((s) => s.update);
   const showMapTiles = settings.showMapTiles;
+
+  // Every other path in any loaded bag can be compared with this one.
+  const bags = useBagStore((s) => s.bags);
+  const bagOrder = useBagStore((s) => s.bagOrder);
+  const alignment = useBagStore((s) => s.alignment);
+  const candidates = useMemo<CompareCandidate[]>(
+    () =>
+      bagOrder.flatMap((id) => {
+        const other = bags.get(id);
+        return (other?.summary.topics ?? [])
+          .filter((t) => t.messageCount > 0 && isTrajectoryCapableType(t.type) && !(id === entry?.id && t.name === topicName))
+          .map((t) => ({ bagId: id, bagName: other!.summary.fileName, topic: t.name, type: t.type }));
+      }),
+    [bags, bagOrder, entry?.id, topicName],
+  );
+  const compareWith = candidates.find((c) => c.bagId === settings.compare?.bagId && c.topic === settings.compare?.topic);
+  const otherEntry = compareWith && bags.get(compareWith.bagId);
+  const other = useTrajectory(compareWith?.topic ?? '', compareWith?.type ?? '', compareWith?.bagId, navSatRef);
+  const comparison = useMemo(() => {
+    if (!entry || !otherEntry || loading || other.loading) return null;
+    return compareTrajectories(
+      { points, offsetNs: alignmentOffsetFor(entry, alignment) },
+      { points: other.points, offsetNs: alignmentOffsetFor(otherEntry, alignment) },
+      settings.align,
+    );
+  }, [entry, otherEntry, alignment, loading, other.loading, points, other.points, settings.align]);
+  const compareColor = otherEntry && otherEntry !== entry ? otherEntry.color : COMPARE_COLOR;
+  const bounds = useMemo(
+    () => (comparison ? computeBounds([...points, ...comparison.aligned]) : ownBounds),
+    [comparison, points, ownBounds],
+  );
+
   const setShowMapTiles = (v: boolean) => updateSettings(panelId, { showMapTiles: v });
   // Only panning and zooming store a view. Until then the stored view is null and
   // the fit below is used, so it keeps up with streamed-in points and resizes.
@@ -271,6 +311,14 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
       ctx.stroke();
     }
 
+    if (comparison) {
+      ctx.strokeStyle = compareColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (const p of comparison.aligned) ctx.lineTo(p.x * view.scale + view.offsetX, -p.y * view.scale + view.offsetY);
+      ctx.stroke();
+    }
+
     // Start / end disc markers.
     const start = points[0];
     const end = points[points.length - 1];
@@ -335,13 +383,16 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
     }
 
     drawScaleBar(ctx, cw, ch, view, themeColors);
-  }, [points, view, playheadNs, projected, showMapTiles, navSatRef, tileGeneration, size, bagColor, bagCount, themeColors]);
+  }, [points, comparison, compareColor, view, playheadNs, projected, showMapTiles, navSatRef, tileGeneration, size, bagColor, bagCount, themeColors]);
 
   const accent = getTopicColor(topicName, type);
   const startNs = bag?.startTime ?? 0n;
   const playheadIdx = nearestPointIndex(points, playheadNs);
   const playhead = playheadIdx >= 0 ? points[playheadIdx] : null;
-  const truncatedAt = points.length >= 50_000;
+  const truncatedAt = points.length >= TRAJECTORY_MESSAGE_LIMIT;
+  const errorIdx = comparison ? nearestPointIndex(comparison.errors, playheadNs) : -1;
+  const exportTum = () =>
+    downloadText(trajectoryToTum(messages ?? [], type), plotFilename(bag?.fileName ?? 'bag', topicName, 'tum').replace('__plot.', '.'), 'text/plain');
 
   return (
     <PanelShell
@@ -382,10 +433,10 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
         />
       )}
       {points.length > 0 && (
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
           <div
             ref={containerRef}
-            className="flex-1 min-h-[240px] relative bg-bg-primary/60 overflow-hidden"
+            className="flex-1 min-h-[160px] relative bg-bg-primary/60 overflow-hidden"
           >
             <canvas
               ref={canvasRef}
@@ -434,6 +485,20 @@ export function TrajectoryPlot({ panelId, topicName, type, bagId }: TrajectoryPl
               )}
             </OverlayCard>
           </div>
+          <CompareBar
+            candidates={candidates}
+            selected={compareWith ?? null}
+            onSelect={(c) => updateSettings(panelId, { compare: c && { bagId: c.bagId, topic: c.topic } })}
+            align={settings.align}
+            onAlign={(align) => updateSettings(panelId, { align })}
+            color={compareColor}
+            loading={other.loading}
+            error={other.error}
+            comparison={comparison}
+            errorAtPlayhead={errorIdx >= 0 ? comparison!.errors[errorIdx]!.error : null}
+            truncated={truncatedAt || other.points.length >= TRAJECTORY_MESSAGE_LIMIT}
+            onExport={exportTum}
+          />
           <div className="panel-footer px-4 py-1.5 border-t border-border flex items-center justify-between text-text-muted text-xs mono gap-3">
             <span>
               {points.length.toLocaleString()} samples

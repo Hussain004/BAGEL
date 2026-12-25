@@ -34,6 +34,16 @@ Per-version feature detail lives in [FEATURES.md](FEATURES.md). The
   by a packed `color` layer or the next layer as intensity. Storage order,
   the circular buffer start indices and the cell positions follow
   grid_map_ros, and the type is in the bundled registry for `.db3` bags.
+- Compare two trajectories: the trajectory view has a "compare with" menu that
+  draws another path on top, from the same bag or another loaded one, and shows
+  the absolute trajectory error (RMSE, mean, max, and the error at the
+  playhead). The other path is first rotated and shifted onto this one, with
+  scale if you ask for it (monocular SLAM), or left as recorded. Poses are
+  matched by header stamp when both topics have one, so publishing delay does
+  not count as error, and the denser path is interpolated. The numbers match
+  `evo_ape` with its xy projection.
+- **export tum** in the trajectory view saves the full 3D poses in the TUM
+  format that `evo` and other SLAM tools read, with exact timestamps.
 - Layout import: **Presets > Import Foxglove / PlotJuggler layout** rebuilds a
   Foxglove / Lichtblick `.json` or PlotJuggler `.xml` layout for the loaded
   bag (splits, panel kinds and topics, plot fields, extra-topic series, XY

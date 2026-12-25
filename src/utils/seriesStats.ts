@@ -246,7 +246,7 @@ export function plotSvg(opts: SvgOptions): string {
 }
 
 /** `<bag>__<topic>__plot.<ext>` with path characters made safe. */
-export function plotFilename(bagFileName: string, topicName: string, ext: 'csv' | 'svg' | 'png'): string {
+export function plotFilename(bagFileName: string, topicName: string, ext: 'csv' | 'svg' | 'png' | 'tum'): string {
   const stem = bagFileName.replace(/\.[^.]+$/, '');
   const topic = topicName.replace(/^\/+/, '').replace(/[^a-zA-Z0-9._-]+/g, '_');
   return `${stem}__${topic}__plot.${ext}`;

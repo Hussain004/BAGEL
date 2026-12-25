@@ -24,6 +24,7 @@
 import { create } from 'zustand';
 import type { DepthColormap } from '../utils/depthColor';
 import type { PredicateOp } from '../utils/predicate';
+import type { AlignMode } from '../utils/trajectoryCompare';
 
 // ── TimeSeriesPlot ─────────────────────────────────────────────────────
 
@@ -189,11 +190,17 @@ export interface TrajectoryPanelSettings {
    * Ignored on non-GPS trajectories (no anchor lat/lon to project from).
    */
   showMapTiles: boolean;
+  /** Another path drawn on top and measured against this one. */
+  compare: { bagId: string; topic: string } | null;
+  /** How the other path is moved onto this one before measuring. */
+  align: AlignMode;
 }
 
 export const DEFAULT_TRAJECTORY_SETTINGS: TrajectoryPanelSettings = {
   view: null,
   showMapTiles: false,
+  compare: null,
+  align: 'rigid',
 };
 
 interface TrajectoryPanelState {

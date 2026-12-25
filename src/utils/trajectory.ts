@@ -16,6 +16,8 @@
  * message carries one, so the panel can draw a heading arrow at the playhead.
  */
 
+import { headerStampNs } from './frameExport';
+
 export interface TrajectoryPoint {
   /** Bag-relative time of the sample in nanoseconds (matches msg.timestamp). */
   t: bigint;
@@ -25,6 +27,8 @@ export interface TrajectoryPoint {
   y: number;
   /** Heading in radians, if the message provides one. */
   yaw?: number;
+  /** `header.stamp` in nanoseconds, if the message carries a filled-in one. */
+  stamp?: bigint;
 }
 
 export interface TrajectoryExtractionResult {
@@ -45,6 +49,7 @@ export interface TrajectoryExtractionResult {
 interface Vec3Like {
   x?: unknown;
   y?: unknown;
+  z?: unknown;
 }
 interface QuatLike {
   x?: unknown;
@@ -59,6 +64,34 @@ const EARTH_RADIUS_M = 6378137;
 // `isTrajectoryCapableType` and `isTrajectoryType` are the same list, so
 // this module re-exports the canonical one under its historical name.
 export { isTrajectoryCapableType as isTrajectoryType } from './messages';
+
+/** Walk the type-specific path down to the position vector and optional quaternion. */
+function findPose(v: Record<string, unknown>, type: string): { pos?: Vec3Like; quat?: QuatLike } {
+  let pos: Vec3Like | undefined;
+  let quat: QuatLike | undefined;
+
+  if (type.endsWith('/Odometry') || type.endsWith('/PoseWithCovarianceStamped')) {
+    const outer = v.pose as { pose?: { position?: Vec3Like; orientation?: QuatLike } } | undefined;
+    pos = outer?.pose?.position;
+    quat = outer?.pose?.orientation;
+  } else if (type.endsWith('/PoseStamped')) {
+    const pose = v.pose as { position?: Vec3Like; orientation?: QuatLike } | undefined;
+    pos = pose?.position;
+    quat = pose?.orientation;
+  } else if (type.endsWith('/Pose')) {
+    pos = v.position as Vec3Like | undefined;
+    quat = v.orientation as QuatLike | undefined;
+  } else if (type.endsWith('/PointStamped')) {
+    pos = v.point as Vec3Like | undefined;
+  } else if (type.endsWith('/Point')) {
+    pos = v as Vec3Like;
+  } else if (type.endsWith('/TransformStamped')) {
+    const t = v.transform as { translation?: Vec3Like; rotation?: QuatLike } | undefined;
+    pos = t?.translation;
+    quat = t?.rotation;
+  }
+  return { pos, quat };
+}
 
 /** Extract (x, y, yaw) from one deserialized message, given its known type. */
 function extractOne(
@@ -83,31 +116,7 @@ function extractOne(
     return { x, y };
   }
 
-  // Walk the type-specific path down to the position vector + optional quat.
-  let pos: Vec3Like | undefined;
-  let quat: QuatLike | undefined;
-
-  if (type.endsWith('/Odometry') || type.endsWith('/PoseWithCovarianceStamped')) {
-    const outer = v.pose as { pose?: { position?: Vec3Like; orientation?: QuatLike } } | undefined;
-    pos = outer?.pose?.position;
-    quat = outer?.pose?.orientation;
-  } else if (type.endsWith('/PoseStamped')) {
-    const pose = v.pose as { position?: Vec3Like; orientation?: QuatLike } | undefined;
-    pos = pose?.position;
-    quat = pose?.orientation;
-  } else if (type.endsWith('/Pose')) {
-    pos = v.position as Vec3Like | undefined;
-    quat = v.orientation as QuatLike | undefined;
-  } else if (type.endsWith('/PointStamped')) {
-    pos = v.point as Vec3Like | undefined;
-  } else if (type.endsWith('/Point')) {
-    pos = v as Vec3Like;
-  } else if (type.endsWith('/TransformStamped')) {
-    const t = v.transform as { translation?: Vec3Like; rotation?: QuatLike } | undefined;
-    pos = t?.translation;
-    quat = t?.rotation;
-  }
-
+  const { pos, quat } = findPose(v, type);
   if (!pos) return null;
   const x = Number(pos.x);
   const y = Number(pos.y);
@@ -136,12 +145,14 @@ function quaternionToYaw(q: QuatLike): number | undefined {
 export function extractTrajectory(
   messages: { timestamp: bigint; value: Record<string, unknown> | null }[],
   type: string,
+  /** Project GPS fixes around this point instead of the first fix, so two tracks share one frame. */
+  anchor?: { lat: number; lon: number } | null,
 ): TrajectoryExtractionResult {
   const points: TrajectoryPoint[] = [];
-  let navSatRef: { lat: number; lon: number } | null = null;
   const projected = type.endsWith('/NavSatFix');
+  let navSatRef = (projected && anchor) || null;
 
-  if (projected) {
+  if (projected && !navSatRef) {
     for (const m of messages) {
       const v = m.value;
       if (!v) continue;
@@ -157,7 +168,8 @@ export function extractTrajectory(
   for (const m of messages) {
     const p = extractOne(m.value, type, navSatRef);
     if (!p) continue;
-    points.push({ t: m.timestamp, x: p.x, y: p.y, yaw: p.yaw });
+    const stamp = headerStampNs(m.value);
+    points.push({ t: m.timestamp, x: p.x, y: p.y, yaw: p.yaw, stamp: stamp && stamp !== '0' ? BigInt(stamp) : undefined });
   }
 
   let source = type.split('/').pop() ?? type;
@@ -172,7 +184,7 @@ export interface TrajectoryBounds {
   maxY: number;
 }
 
-export function computeBounds(points: TrajectoryPoint[]): TrajectoryBounds | null {
+export function computeBounds(points: readonly { x: number; y: number }[]): TrajectoryBounds | null {
   if (points.length === 0) return null;
   let minX = Infinity;
   let maxX = -Infinity;
@@ -200,7 +212,7 @@ export function computeBounds(points: TrajectoryPoint[]): TrajectoryBounds | nul
  * Binary search for the point whose timestamp is closest to `targetNs`.
  * Returns -1 when `points` is empty.
  */
-export function nearestPointIndex(points: TrajectoryPoint[], targetNs: bigint): number {
+export function nearestPointIndex(points: readonly { t: bigint }[], targetNs: bigint): number {
   if (points.length === 0) return -1;
   let lo = 0;
   let hi = points.length - 1;
@@ -215,4 +227,39 @@ export function nearestPointIndex(points: TrajectoryPoint[], targetNs: bigint): 
     if (targetNs - a < b - targetNs) return lo - 1;
   }
   return lo;
+}
+
+/**
+ * The poses in TUM format, one `time x y z qx qy qz qw` line each: what evo and
+ * the TUM RGB-D tools read. Times are header stamps when every pose has one,
+ * else log times, written from the integer nanoseconds so no digit is lost.
+ * A message with no orientation gets the identity rotation.
+ */
+export function trajectoryToTum(
+  messages: { timestamp: bigint; value: Record<string, unknown> | null }[],
+  type: string,
+): string {
+  const { points, navSatRef } = extractTrajectory(messages, type);
+  const stamped = points.every((p) => p.stamp !== undefined);
+  let baseAlt: number | null = null;
+  let out = '';
+  for (const m of messages) {
+    const p = extractOne(m.value, type, navSatRef);
+    if (!p || !m.value) continue;
+    const { pos, quat } = findPose(m.value, type);
+    let z = Number(pos?.z ?? 0);
+    if (type.endsWith('/NavSatFix')) {
+      const alt = Number(m.value.altitude);
+      if (Number.isFinite(alt)) baseAlt ??= alt;
+      z = alt - (baseAlt ?? 0);
+    }
+    const q = [quat?.x, quat?.y, quat?.z, quat?.w].map(Number);
+    const norm = Math.hypot(...q);
+    // Written as is unless it is no rotation at all (all zeros, or missing).
+    const rot = norm > 0 && Number.isFinite(norm) ? q : [0, 0, 0, 1];
+    const t = stamped ? BigInt(headerStampNs(m.value)) : m.timestamp;
+    const time = `${t / 1_000_000_000n}.${(t % 1_000_000_000n).toString().padStart(9, '0')}`;
+    out += `${[time, p.x, p.y, Number.isFinite(z) ? z : 0, ...rot].join(' ')}\n`;
+  }
+  return out;
 }
