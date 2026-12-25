@@ -10,14 +10,19 @@
 import type { DecodedMessage } from '../hooks/useTopicMessages';
 import { isVideoTopicName } from '../parsers/video';
 
-/** Numeric leaf fields, in stable key order (dot-separated paths). */
+/**
+ * Numeric leaf fields, in stable key order (dot-separated paths). NaN and
+ * Infinity are dropped unless `keepNonFinite` is set, for callers that want the
+ * field names a message has rather than the values it carries right now.
+ */
 export function flattenNumeric(
   obj: unknown,
   prefix = '',
   out: Record<string, number> = {},
+  keepNonFinite = false,
 ): Record<string, number> {
   if (obj == null) return out;
-  if (typeof obj === 'number' && Number.isFinite(obj)) {
+  if (typeof obj === 'number' && (keepNonFinite || Number.isFinite(obj))) {
     if (prefix) out[prefix] = obj;
     return out;
   }
@@ -62,10 +67,47 @@ export function flattenNumeric(
   if (typeof obj === 'object') {
     for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
       const path = prefix ? `${prefix}.${k}` : k;
-      flattenNumeric(v, path, out);
+      flattenNumeric(v, path, out, keepNonFinite);
     }
   }
   return out;
+}
+
+/** Numeric fields of a message stream as columns: one row per message. */
+export interface NumericColumns {
+  /** Seconds since `baseNs`. */
+  time: number[];
+  values: Record<string, (number | null)[]>;
+  fieldNames: string[];
+}
+
+/**
+ * Append messages to `cols` in place, one row each.
+ *
+ * The first message does not settle which fields exist: a charge that is NaN
+ * until the first reading, or an array that starts empty, would never get a
+ * column. A field gets its column at its first finite value, null before that.
+ */
+export function appendNumericRows(
+  cols: NumericColumns,
+  messages: readonly DecodedMessage[],
+  from: number,
+  baseNs: bigint,
+): void {
+  for (let i = from; i < messages.length; i++) {
+    const flat = flattenNumeric(messages[i].value);
+    for (const f in flat) {
+      if (!Object.hasOwn(cols.values, f) && Number.isFinite(flat[f])) {
+        cols.values[f] = new Array<number | null>(cols.time.length).fill(null);
+        cols.fieldNames = [...cols.fieldNames, f];
+      }
+    }
+    for (const f of cols.fieldNames) {
+      const v = flat[f];
+      cols.values[f].push(v !== undefined && Number.isFinite(v) ? v : null);
+    }
+    cols.time.push(Number(messages[i].timestamp - baseNs) / 1e9);
+  }
 }
 
 /** Binary search for the message whose timestamp is closest to `targetNs`. */

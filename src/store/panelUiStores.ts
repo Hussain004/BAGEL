@@ -177,10 +177,8 @@ export interface TrajectoryView {
 
 export interface TrajectoryPanelSettings {
   /**
-   * Current pan/zoom view, or null when the panel should auto-fit to the
-   * data bounds. `null` triggers the recompute-on-data-bounds path in the
-   * component, so the reset button writes `null` here instead of
-   * recomputing immediately - the data effect handles it.
+   * The view the user panned or zoomed to, or null while the panel fits
+   * itself to the data. The Fit button writes `null`.
    */
   view: TrajectoryView | null;
   /**

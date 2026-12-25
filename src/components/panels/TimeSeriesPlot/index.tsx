@@ -4,7 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import { alignedTimeFor, alignmentOffsetFor, useBagStore, resolveBagEntry } from '../../../store/bagStore';
 import { useBagLocalPlayhead } from '../../../hooks/useBagLocalPlayhead';
 import { useTopicMessages, type DecodedMessage } from '../../../hooks/useTopicMessages';
-import { flattenNumeric } from '../../../utils/messages';
+import { appendNumericRows, type NumericColumns } from '../../../utils/messages';
 import { useThemeStore } from '../../../store/themeStore';
 import { chartTheme } from '../../../utils/chartTheme';
 import { PanelShell } from '../PanelShell';
@@ -117,14 +117,9 @@ export function TimeSeriesPlot({ panelId, topicName, type, bagId }: TimeSeriesPl
   // with a fresh array from the worker and triggers one full rebuild here -
   // accepted as a safe fallback rather than adding fragile heuristics to also
   // skip that.
-  const seriesAccumRef = useRef<{
-    time: number[];
-    values: Record<string, (number | null)[]>;
-    fieldNames: string[];
-    baseNs: bigint;
-    firstMessage: DecodedMessage;
-    processedCount: number;
-  } | null>(null);
+  const seriesAccumRef = useRef<
+    (NumericColumns & { baseNs: bigint; firstMessage: DecodedMessage; processedCount: number }) | null
+  >(null);
 
   const [primary, setPrimary] = useState<PlotSeries | null>(null);
 
@@ -139,40 +134,26 @@ export function TimeSeriesPlot({ panelId, topicName, type, bagId }: TimeSeriesPl
     const prev = seriesAccumRef.current;
     const continuing =
       !!prev && prev.firstMessage === messages[0] && messages.length >= prev.processedCount;
-
-    if (!continuing) {
-      const firstFlat = flattenNumeric(messages[0].value);
-      const fieldNames = Object.keys(firstFlat);
-      if (fieldNames.length === 0) {
-        seriesAccumRef.current = null;
-        setPrimary(null);
-        return;
-      }
-      const values: Record<string, (number | null)[]> = {};
-      for (const f of fieldNames) values[f] = [];
-      seriesAccumRef.current = {
-        time: [],
-        values,
-        fieldNames,
-        // Use bag startTime (or first message timestamp) as t=0 for the x axis.
-        baseNs: messages[0].timestamp,
-        firstMessage: messages[0],
-        processedCount: 0,
-      };
-    }
-
-    const acc = seriesAccumRef.current!;
-    for (let i = acc.processedCount; i < messages.length; i++) {
-      const m = messages[i];
-      acc.time.push(Number(m.timestamp - acc.baseNs) / 1e9);
-      const flat = flattenNumeric(m.value);
-      for (const f of acc.fieldNames) {
-        acc.values[f].push(f in flat ? flat[f] : null);
-      }
-    }
+    const acc = continuing
+      ? prev
+      : {
+          time: [],
+          values: {},
+          fieldNames: [],
+          // The first message's timestamp is t=0 for the x axis.
+          baseNs: messages[0].timestamp,
+          firstMessage: messages[0],
+          processedCount: 0,
+        };
+    seriesAccumRef.current = acc;
+    appendNumericRows(acc, messages, acc.processedCount, acc.baseNs);
     acc.processedCount = messages.length;
 
-    setPrimary({ time: acc.time, values: acc.values, fieldNames: acc.fieldNames, baseNs: acc.baseNs });
+    setPrimary(
+      acc.fieldNames.length === 0
+        ? null
+        : { time: acc.time, values: acc.values, fieldNames: acc.fieldNames, baseNs: acc.baseNs },
+    );
   }, [messages]);
 
   // Per-panel UI state - visibility toggles, saved zoom, and math expressions.
@@ -190,9 +171,15 @@ export function TimeSeriesPlot({ panelId, topicName, type, bagId }: TimeSeriesPl
     if (!onlyFields || !primary) return;
     const keep = new Set(onlyFields);
     const next = { ...visibility };
-    for (const f of primary.fieldNames) if (!(f in next)) next[f] = keep.has(f);
-    updateSettings(panelId, { visibility: next, onlyFields: null });
-  }, [onlyFields, primary, visibility, panelId, updateSettings]);
+    let changed = false;
+    for (const f of primary.fieldNames) {
+      if (f in next) continue;
+      next[f] = keep.has(f);
+      changed = true;
+    }
+    // More fields can turn up while the topic streams in, so keep the list until it is done.
+    if (changed || !loading) updateSettings(panelId, { visibility: next, onlyFields: loading ? onlyFields : null });
+  }, [onlyFields, primary, visibility, loading, panelId, updateSettings]);
   // Guard against old stored state that predates the expressions field.
   // useMemo (rather than `settings.expressions ?? []` inline) so the
   // fallback is a stable array reference across renders - otherwise every

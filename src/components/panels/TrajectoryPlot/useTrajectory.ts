@@ -36,6 +36,9 @@ export interface UseTrajectoryResult {
  * topic doesn't lock the page. Trajectories rarely need that much resolution. */
 const TRAJECTORY_MESSAGE_LIMIT = 50_000;
 
+/** One shared array, so an empty result does not look new on every render. */
+const NO_POINTS: TrajectoryPoint[] = [];
+
 export function useTrajectory(
   topicName: string,
   type: string,
@@ -59,7 +62,7 @@ export function useTrajectory(
   );
 
   return {
-    points: extraction?.points ?? [],
+    points: extraction?.points ?? NO_POINTS,
     bounds,
     source: extraction?.source ?? '',
     projected: extraction?.projected ?? false,

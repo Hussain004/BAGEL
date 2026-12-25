@@ -9,6 +9,17 @@ Per-version feature detail lives in [FEATURES.md](FEATURES.md). The
 
 ## [Unreleased]
 
+- Fixed: a plot showed only the fields that had a finite value in the topic's
+  first message, so a battery charge or setpoint that starts as NaN, or an
+  array that starts empty, could never be plotted. A field now gets its series
+  at its first real value, and the "+ series" picker offers it too.
+- Fixed: the trajectory view framed only the first batch of a long topic as it
+  streamed in, and did not re-fit when its panel was resized. It now stays
+  fitted to the whole path until you pan or zoom, and after pressing Fit.
+- Fixed: reading more than about 125,000 messages of one topic from one part of
+  a split recording failed with "Maximum call stack size exceeded" in panels
+  that read a whole topic (Log, Diagnostics).
+
 - Audio panel for `audio_common_msgs` topics, from both packages that use the
   name: ros-drivers' AudioData / AudioDataStamped (raw PCM in any GStreamer
   sample format, with the rate and channels from the bag's AudioInfo topic)

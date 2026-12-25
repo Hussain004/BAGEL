@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  appendNumericRows,
   flattenNumeric,
+  type NumericColumns,
   nearestMessageIndex,
   isImageType,
   isCompressedImageType,
@@ -242,5 +244,45 @@ describe('messages/type sniffing', () => {
     // expects the specific level/name/msg shape.
     expect(isLogType('my_pkg/Log')).toBe(false);
     expect(isLogType('')).toBe(false);
+  });
+});
+
+describe('messages/appendNumericRows', () => {
+  const cols = (): NumericColumns => ({ time: [], values: {}, fieldNames: [] });
+  const at = (i: number, value: Record<string, unknown> | null) => ({ timestamp: BigInt(i) * 1_000_000_000n, value });
+
+  it('gives a field its column at its first finite value, null before that', () => {
+    const c = cols();
+    appendNumericRows(c, [at(0, { a: 1, b: NaN }), at(1, { a: 2, b: 5 }), at(2, { a: Infinity, b: 6 })], 0, 0n);
+    expect(c.time).toEqual([0, 1, 2]);
+    expect(c.values).toEqual({ a: [1, 2, null], b: [null, 5, 6] });
+  });
+
+  it('starts from an undecodable first message or an array that is empty at first', () => {
+    const c = cols();
+    appendNumericRows(c, [at(0, null), at(1, { effort: [] }), at(2, { effort: new Float64Array([3, NaN]) })], 0, 0n);
+    expect(c.fieldNames).toEqual(['effort[0]']);
+    expect(c.values).toEqual({ 'effort[0]': [null, null, 3] });
+  });
+
+  it('gives the same result in many small batches as in one', () => {
+    const msgs = Array.from({ length: 200 }, (_, i) =>
+      at(i, { a: i, ...(i > 60 ? { late: i } : {}), arr: Array.from({ length: i % 4 }, (_, k) => k), n: i % 3 ? NaN : i }),
+    );
+    const once = cols();
+    appendNumericRows(once, msgs, 0, 0n);
+    const batched = cols();
+    for (let n = 0; n < msgs.length; n += 7) appendNumericRows(batched, msgs.slice(0, n + 7), n, 0n);
+    expect(batched).toEqual(once);
+    for (const f of once.fieldNames) expect(once.values[f]).toHaveLength(200);
+  });
+
+  it('does not change an array of names already handed out', () => {
+    const c = cols();
+    appendNumericRows(c, [at(0, { a: 1 })], 0, 0n);
+    const before = c.fieldNames;
+    appendNumericRows(c, [at(0, { a: 1 }), at(1, { a: 1, b: 2 })], 1, 0n);
+    expect(before).toEqual(['a']);
+    expect(c.fieldNames).toEqual(['a', 'b']);
   });
 });

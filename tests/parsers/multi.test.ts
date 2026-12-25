@@ -258,3 +258,21 @@ describe('source helpers', () => {
     expect(() => assertSingleSource(p0, 'Editing')).not.toThrow();
   });
 });
+
+describe('very long topics', () => {
+  it('reads a part with more messages than fit in one function call', async () => {
+    // `out.push(...got)` throws "Maximum call stack size exceeded" past roughly
+    // 125,000 arguments, and the Log and Diagnostic panels read with no limit.
+    const n = 150_000;
+    const messages = Array.from({ length: n }, (_, i) => ({ logTime: BigInt(i + 1), value: { data: i % 100 } }));
+    const p0 = await part('l_0.mcap', [{ topic: '/n', type: 'std_msgs/msg/Int32', messages }]);
+    const p1 = await part('l_1.mcap', [
+      { topic: '/n', type: 'std_msgs/msg/Int32', messages: [{ logTime: BigInt(n + 1), value: { data: 7 } }] },
+    ]);
+    const src = multi([p0, p1]);
+    const decoded = await readDeserializedMessages(src, 'mcap', '/n');
+    expect(decoded).toHaveLength(n + 1);
+    expect(data(decoded[n]!)).toBe(7);
+    expect(await readRawMessages(src, 'mcap', '/n')).toHaveLength(n + 1);
+  });
+});

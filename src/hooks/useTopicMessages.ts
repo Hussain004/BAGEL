@@ -213,7 +213,8 @@ export function useTopicMessages(
       // sees the partial buffer instantly, then matches subsequent batches
       // tick-by-tick with everyone else.
       if (existing.buffer.length > 0) {
-        bufferRef.current?.push(...existing.buffer);
+        // A copy, not `push(...buffer)`: the buffer can hold more items than one call takes.
+        bufferRef.current = existing.buffer.slice();
         progressRef.current = existing.progress;
         scheduleFlush();
       }
